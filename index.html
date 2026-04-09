@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#2196F3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.json">
+  <title>생수 배달</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ═══ 달력 모달 ═══ -->
+  <div id="cal-modal" class="cal-overlay hidden" onclick="if(event.target===this)closeCalModal()">
+    <div style="background:#fff;border-radius:14px;padding:16px;max-width:340px;width:92%;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <button onclick="calMove(-1)" style="border:none;background:none;font-size:20px;cursor:pointer;padding:4px 8px;color:var(--primary)">◀</button>
+        <span id="cal-title" style="font-weight:700;font-size:16px"></span>
+        <button onclick="calMove(1)" style="border:none;background:none;font-size:20px;cursor:pointer;padding:4px 8px;color:var(--primary)">▶</button>
+      </div>
+      <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:13px"></div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn btn-outline" onclick="calToday()" style="flex:1;padding:10px;font-size:13px;margin:0">오늘</button>
+        <button class="btn btn-outline" onclick="closeCalModal()" style="flex:1;padding:10px;font-size:13px;margin:0">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 전송/저장 확인 모달 ═══ -->
+  <div id="share-confirm-modal" class="sig-modal-overlay hidden" style="justify-content:center;align-items:center;">
+    <div style="background:#fff;border-radius:12px;padding:24px;max-width:300px;width:88%;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+      <div style="font-size:16px;font-weight:700;margin-bottom:12px;">전송 / 저장</div>
+      <p style="color:#555;margin-bottom:20px;font-size:14px;line-height:1.5">거래명세표를 이미지로 저장/공유하시겠습니까?</p>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline" onclick="doSaveInvoice()" style="flex:1">저장</button>
+        <button class="btn btn-success" id="btn-share-confirm" onclick="doShareInvoice()" style="flex:1">전송</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 서명 모달 (전체화면) ═══ -->
+  <div id="sig-modal" class="sig-modal-overlay hidden">
+    <div class="sig-modal-header">
+      <span>인수자 서명</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button onclick="toggleSigOrientation()" title="화면 회전"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
+        <button onclick="closeSignatureModal()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
+    <div class="sig-modal-hint">손가락으로 서명하세요</div>
+    <div class="sig-modal-canvas-wrap" id="sig-modal-canvas-wrap">
+      <canvas id="sig-modal-canvas"></canvas>
+    </div>
+    <div class="sig-modal-footer" id="sig-modal-footer">
+      <button class="btn btn-outline" id="btn-sig-clear" style="flex:1">지우기</button>
+      <button class="btn btn-outline" id="btn-sig-cancel" style="flex:1">취소</button>
+      <button class="btn btn-primary" id="btn-sig-save" style="flex:1">저장</button>
+    </div>
+  </div>
+
+  <!-- ═══ 체험 기간 배너 ═══ -->
+  <div id="trial-banner" class="trial-banner hidden">
+    무료 체험 <span id="trial-days-left">90</span>일 남음
+  </div>
+
+  <!-- ═══ Paywall ═══ -->
+  <div id="page-paywall" class="page">
+    <div class="paywall-container">
+      <div class="paywall-icon">💧</div>
+      <h2 class="paywall-title">생수 배달 프리미엄</h2>
+      <p id="paywall-days-info" class="paywall-subtitle">무료 체험이 종료되었습니다</p>
+      <p class="paywall-desc">구독하시면 모든 기능과 기존 데이터를 바로 이용할 수 있습니다.</p>
+
+      <div class="paywall-plans">
+        <button class="paywall-plan paywall-plan-annual" onclick="purchasePackage('annual')">
+          <span class="paywall-plan-badge">33% 할인</span>
+          <span class="paywall-plan-name">연간 구독</span>
+          <span class="paywall-plan-price">79,000원 / 년</span>
+          <span class="paywall-plan-sub">월 6,583원</span>
+        </button>
+        <button class="paywall-plan" onclick="purchasePackage('monthly')">
+          <span class="paywall-plan-name">월간 구독</span>
+          <span class="paywall-plan-price">9,900원 / 월</span>
+        </button>
+      </div>
+
+      <div class="paywall-links">
+        <button class="paywall-link" onclick="restorePurchases()">구매 복원</button>
+        <span class="paywall-divider">|</span>
+        <button class="paywall-link" onclick="exportBackup()">데이터 백업</button>
+      </div>
+      <p class="paywall-terms">구독은 Google Play를 통해 관리되며, 언제든 해지할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- ═══ 배달 등록 ═══ -->
+  <div id="page-delivery" class="page">
+    <div class="invoice-detail-header">
+      <button class="btn-back" onclick="resetDeliveryAndGoSummary()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="invoice-detail-title">배달 등록</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+        <label style="margin:0;white-space:nowrap">날짜</label>
+        <input type="date" id="del-date" style="flex:1;margin:0;padding:8px 6px;font-size:13px;border-radius:10px">
+      </div>
+      <label>업체 검색</label>
+      <div class="searchable-select" id="del-customer-wrap">
+        <input type="text" class="ss-input" id="del-customer-input" placeholder="-- 업체 검색 --" autocomplete="off">
+        <input type="hidden" id="del-customer">
+        <div class="ss-dropdown hidden" id="del-customer-dropdown"></div>
+      </div>
+    </div>
+
+    <div id="del-balance-card" class="card hidden">
+      <div class="balance-row">
+        <span class="balance-label">미수금 잔액</span>
+        <span id="del-balance" class="balance-amount">0원</span>
+      </div>
+      <div class="payment-row">
+        <label class="payment-label">수금액</label>
+        <input type="text" inputmode="numeric" id="del-payment" placeholder="0" class="payment-input num-fmt">
+      </div>
+    </div>
+
+    <div id="del-qty-total-section">
+    <div class="card" id="del-products"></div>
+
+    <div class="card text-center">
+      <div id="del-total" style="font-size:18px;font-weight:700;margin-bottom:12px;">합계: 0원</div>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button class="btn btn-primary" id="btn-create-invoice" style="flex:1">거래명세표 작성</button>
+        <button class="btn btn-cancel hidden" id="btn-cancel-edit" style="flex:1">취소</button>
+      </div>
+    </div>
+    </div>
+
+    <div class="card" id="del-today-invoice-card">
+      <div class="collapse-header" onclick="toggleCollapse('del-today-invoice-list','del-today-invoice-arrow')">
+        <span id="del-today-invoice-title">📄 오늘 명세표</span>
+        <span id="del-today-invoice-arrow" class="collapse-arrow">▼</span>
+      </div>
+      <div id="del-today-invoice-list"></div>
+    </div>
+
+  </div>
+
+  <!-- ═══ 요약 ═══ -->
+  <div id="page-summary" class="page">
+    <div class="invoice-detail-header">
+      <button class="btn-back" style="visibility:hidden"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="invoice-detail-title">요약</div>
+    </div>
+
+    <div class="card" id="day-nav-card" style="padding:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <button class="btn btn-outline" id="btn-day-prev" style="width:auto;padding:8px 14px;font-size:13px;margin:0">◀ 이전</button>
+        <span id="del-day-label" style="font-weight:700;font-size:14px;cursor:pointer;color:var(--primary)" onclick="openCalModal('del-date')"></span>
+        <button class="btn btn-outline" id="btn-day-next" style="width:auto;padding:8px 14px;font-size:13px;margin:0">다음 ▶</button>
+      </div>
+    </div>
+
+    <div class="card" id="del-visit-card">
+      <div class="collapse-header" onclick="toggleCollapse('del-visit-list','del-visit-arrow')">
+        <span id="del-visit-title">📋 방문 예정</span>
+        <span id="del-visit-arrow" class="collapse-arrow">▼</span>
+      </div>
+      <div id="del-visit-list"></div>
+    </div>
+
+    <div class="card" id="sum-invoice-card">
+      <div class="collapse-header" onclick="toggleCollapse('sum-invoice-list','sum-invoice-arrow')">
+        <span id="sum-invoice-title">📄 명세표</span>
+        <span id="sum-invoice-arrow" class="collapse-arrow">▼</span>
+      </div>
+      <div id="sum-invoice-list"></div>
+    </div>
+
+    <div class="card" id="del-calllog-card">
+      <div class="collapse-header" onclick="toggleCollapse('del-calllog-list','del-calllog-arrow')">
+        <span id="del-calllog-title">📱 연락 업체</span>
+        <span id="del-calllog-arrow" class="collapse-arrow">▼</span>
+      </div>
+      <div id="del-calllog-list"></div>
+    </div>
+  </div>
+
+  <!-- ═══ 업체 관리 ═══ -->
+  <div id="page-customers" class="page">
+    <div class="invoice-detail-header" id="cust-header-title">
+      <button class="btn-back" onclick="showPage('page-summary')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="invoice-detail-title">업체 관리</div>
+    </div>
+    <div style="margin-bottom:8px;" id="cust-header-btn">
+      <button class="btn btn-primary" id="btn-add-customer">+ 업체 등록</button>
+    </div>
+
+    <div id="customer-form" class="hidden">
+      <!-- 헤더 -->
+      <div class="invoice-detail-header">
+        <button class="btn-back" onclick="hideCustomerForm()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="invoice-detail-title" id="cf-title">업체 등록</div>
+      </div>
+      <!-- 기본정보 카드 -->
+      <div class="card">
+        <label>업체명 *</label>
+        <input type="text" id="cf-name" placeholder="예: 홍길동 사무실" class="cf-info">
+        <label>담당자</label>
+        <input type="text" id="cf-contact" placeholder="담당자 이름" class="cf-info">
+        <label>전화번호</label>
+        <input type="tel" id="cf-phone" placeholder="010-1234-5678" class="phone-fmt cf-info">
+        <label>이메일</label>
+        <input type="email" id="cf-email" placeholder="example@email.com" class="cf-info">
+        <label>사업자등록번호 <span style="font-size:11px;color:var(--text-hint);font-weight:normal;">(미입력시 개인으로 처리)</span></label>
+        <input type="text" id="cf-biznum" placeholder="000-00-00000" maxlength="12" class="biz-fmt cf-info">
+        <label>주소</label>
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+          <input type="text" id="cf-address" placeholder="배달 주소" style="flex:1;margin:0" class="cf-info">
+          <button type="button" class="btn btn-outline" id="btn-search-addr" style="width:auto;padding:8px 12px;font-size:13px;white-space:nowrap;margin:0">주소 검색</button>
+        </div>
+        <input type="text" id="cf-address-detail" placeholder="상세주소 (동/호수 등)" style="margin-bottom:10px" class="cf-info">
+        <label>이월금액 (원) <span style="font-size:11px;color:var(--text-hint);font-weight:normal;">기존 미수금</span></label>
+        <input type="text" inputmode="numeric" id="cf-carry" placeholder="0" class="num-fmt cf-info" style="margin-bottom:0">
+      </div>
+      <!-- 부가정보 카드 -->
+      <div class="card">
+        <div style="background:var(--info-light);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px">
+          <div style="font-weight:600;font-size:13px;margin-bottom:8px">🚚 방문 주기</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="cf-visit-type" class="cf-info" style="flex:1;padding:6px;font-size:13px;border:1px solid var(--border);border-radius:6px;margin:0">
+              <option value="">미설정</option>
+              <option value="weekly">매주</option>
+              <option value="biweekly">격주</option>
+              <option value="monthly">매달</option>
+            </select>
+            <div id="cf-visit-detail" style="flex:1.5"></div>
+          </div>
+        </div>
+        <div id="cf-cooler-section" style="background:var(--success-light);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px">
+          <div style="font-weight:600;font-size:13px;margin-bottom:8px">❄ 냉온수기 대여</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="margin:0;font-size:12px;white-space:nowrap">대수</label>
+            <input type="number" id="cf-cooler" placeholder="0" min="0" class="cf-info" style="flex:1;padding:6px;font-size:13px;border:1px solid var(--border);border-radius:6px;text-align:right;margin:0">
+            <label style="margin:0;font-size:12px;white-space:nowrap">대여일</label>
+            <input type="date" id="cf-cooler-date" class="cf-info" style="flex:1.5;padding:6px;font-size:12px;border:1px solid var(--border);border-radius:6px;margin:0">
+          </div>
+        </div>
+        <div id="cf-prices"></div>
+      </div>
+      <!-- 하단 버튼 -->
+      <div class="detail-actions">
+        <button class="btn btn-danger hidden" id="cf-delete" style="flex:1">삭제</button>
+        <button class="btn btn-cancel hidden" id="cf-cancel-btn" style="flex:1" onclick="cancelCustomerEdit()">취소</button>
+        <button class="btn btn-outline hidden" id="cf-edit-btn" style="flex:1">수정</button>
+        <button class="btn btn-primary hidden" id="cf-save" style="flex:1">저장</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px" id="cust-search-card">
+      <input type="text" id="cust-search-input" placeholder="업체명, 주소, 전화번호 검색" autocomplete="off" style="margin:0">
+    </div>
+    <div class="card" id="customer-list">
+      <div class="empty">등록된 업체가 없습니다</div>
+    </div>
+  </div>
+
+  <!-- ═══ 거래명세표 ═══ -->
+  <div id="page-invoice" class="page">
+
+    <!-- 목록 뷰 -->
+    <div id="invoice-list-section">
+      <div class="invoice-detail-header">
+        <button class="btn-back" onclick="showPage('page-summary')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="invoice-detail-title">거래명세표</div>
+      </div>
+      <div id="inv-filter-balance" class="card hidden">
+        <div class="balance-row">
+          <span class="balance-label" id="inv-filter-cust-name"></span>
+          <span>미수금 <strong id="inv-filter-bal" class="balance-amount"></strong></span>
+        </div>
+      </div>
+      <div class="card filter-card">
+        <div class="searchable-select" id="inv-filter-customer-wrap">
+          <input type="text" class="ss-input filter-select" id="inv-filter-customer-input" placeholder="-- 업체 검색 --" autocomplete="off">
+          <input type="hidden" id="inv-filter-customer">
+          <div class="ss-dropdown hidden" id="inv-filter-customer-dropdown"></div>
+        </div>
+        <div class="filter-date-row">
+          <input type="date" id="inv-filter-from" class="filter-date">
+          <span class="filter-sep">~</span>
+          <input type="date" id="inv-filter-to" class="filter-date">
+        </div>
+        <select id="inv-filter-period" class="filter-period-full">
+          <option value="all">전체 기간</option>
+          <option value="today">오늘</option>
+          <option value="yesterday">어제</option>
+          <option value="week">최근 일주일</option>
+          <option value="month">최근 한달</option>
+          <option value="last-month">지난달</option>
+          <option value="3months">최근 3개월</option>
+          <option value="year">올해</option>
+        </select>
+      </div>
+      <div class="card" id="invoice-list">
+        <div class="empty">거래명세표가 없습니다</div>
+      </div>
+    </div>
+
+    <!-- 합산 뷰 -->
+    <div id="invoice-combined-section" class="hidden">
+      <div class="invoice-detail-header">
+        <button class="btn-back" onclick="goBack()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="invoice-detail-title">합산 명세표</div>
+      </div>
+      <div id="invoice-combined-content"></div>
+      <div class="mt-16">
+        <button class="btn btn-success mt-8" onclick="shareCombinedInvoice()">전송 / 저장</button>
+        <button class="btn btn-outline mt-8" onclick="goBack()">목록으로</button>
+      </div>
+    </div>
+
+    <!-- 상세 뷰 -->
+    <div id="invoice-detail-section" class="hidden">
+      <div class="invoice-detail-header">
+        <button class="btn-back" onclick="goBack()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="invoice-detail-title">거래명세표</div>
+      </div>
+      <div id="inv-detail-balance" style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;margin-bottom:8px;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
+        <span id="inv-detail-cust-name" style="font-weight:700;font-size:14px"></span>
+        <span style="font-size:12px;color:#888">미수금 <strong id="inv-detail-bal" style="font-size:14px"></strong></span>
+      </div>
+      <div id="invoice-detail-content"></div>
+      <div class="detail-actions">
+        <button class="btn btn-outline" id="btn-edit-invoice">수정</button>
+        <button class="btn btn-danger" id="btn-delete-invoice">삭제</button>
+        <button class="btn btn-success" id="btn-share">전송/저장</button>
+        <button class="btn btn-outline" id="btn-sign">서명</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ 백업 메뉴 팝업 ═══ -->
+  <div id="backup-menu-overlay" class="sig-modal-overlay hidden" style="justify-content:flex-end;align-items:flex-end;"
+    onclick="if(event.target===this)closeBackupMenu()">
+    <div style="background:#fff;border-radius:16px 16px 0 0;padding:20px;width:100%;max-width:480px;box-shadow:0 -4px 24px rgba(0,0,0,0.15);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span style="font-weight:700;font-size:16px;">데이터 관리</span>
+        <button onclick="closeBackupMenu()" style="border:none;background:none;font-size:20px;cursor:pointer;color:#888;">✕</button>
+      </div>
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:#555;">대량 등록 (CSV)</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button class="btn btn-outline" style="flex:1;padding:10px;font-size:13px;" onclick="closeBackupMenu();openCustomerCsvModal()">📋 업체 CSV</button>
+        <button class="btn btn-outline" style="flex:1;padding:10px;font-size:13px;" onclick="closeBackupMenu();openInvoiceCsvModal()">📋 명세표 CSV</button>
+      </div>
+      <input type="file" id="customer-csv-input" accept=".csv,text/csv" class="hidden">
+      <input type="file" id="invoice-csv-input" accept=".csv,text/csv" class="hidden">
+
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:#555;">백업 / 복원</div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button class="btn btn-outline" style="flex:1;padding:10px;font-size:13px;" onclick="exportBackup();closeBackupMenu()">📤 내보내기</button>
+        <button class="btn btn-outline" style="flex:1;padding:10px;font-size:13px;"
+          onclick="document.getElementById('backup-input').click();closeBackupMenu()">📥 불러오기</button>
+      </div>
+      <input type="file" id="backup-input" accept=".json" class="hidden">
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px;color:#555;">자동 백업 기록 (최근 7개)</div>
+      <div id="auto-backup-list"></div>
+    </div>
+  </div>
+
+  <!-- ═══ 업체 CSV 모달 ═══ -->
+  <div id="customer-csv-modal" class="sig-modal-overlay hidden" style="justify-content:center;align-items:center;"
+    onclick="if(event.target===this)closeCustomerCsvModal()">
+    <div style="background:#fff;border-radius:16px;padding:24px;width:90%;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span style="font-weight:700;font-size:16px;">📋 업체 등록</span>
+        <button onclick="closeCustomerCsvModal()" style="border:none;background:none;font-size:20px;cursor:pointer;color:#888;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn btn-primary" style="padding:14px;font-size:14px;" onclick="document.getElementById('customer-csv-input').click();closeCustomerCsvModal()">📤 CSV 업로드</button>
+        <button class="btn btn-outline" style="padding:14px;font-size:14px;" onclick="downloadCustomerCSVTemplate();closeCustomerCsvModal()">📥 샘플 다운로드</button>
+        <button class="btn btn-outline" style="padding:14px;font-size:14px;border-color:#4CAF50;color:#4CAF50;" onclick="document.getElementById('hometax-xls-input').click();closeCustomerCsvModal()">🏛️ 홈택스 자료 업로드</button>
+      </div>
+      <div style="font-size:11px;color:#888;margin-top:12px;line-height:1.6;">
+        <b>홈택스 자료</b>: 매출 전자세금계산서 목록 XLS 파일에서<br>거래처 정보를 자동 추출합니다. (중복 자동 제거)
+      </div>
+    </div>
+  </div>
+  <input type="file" id="hometax-xls-input" accept=".xls,.xlsx" class="hidden">
+
+  <!-- ═══ 명세표 CSV 모달 ═══ -->
+  <div id="invoice-csv-modal" class="sig-modal-overlay hidden" style="justify-content:center;align-items:center;"
+    onclick="if(event.target===this)closeInvoiceCsvModal()">
+    <div style="background:#fff;border-radius:16px;padding:24px;width:90%;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span style="font-weight:700;font-size:16px;">📋 명세표 등록</span>
+        <button onclick="closeInvoiceCsvModal()" style="border:none;background:none;font-size:20px;cursor:pointer;color:#888;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn btn-primary" style="padding:14px;font-size:14px;" onclick="document.getElementById('invoice-csv-input').click();closeInvoiceCsvModal()">📤 CSV 업로드</button>
+        <button class="btn btn-outline" style="padding:14px;font-size:14px;" onclick="downloadInvoiceCSVTemplate();closeInvoiceCsvModal()">📥 샘플 다운로드</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 설정 ═══ -->
+  <div id="page-settings" class="page">
+    <div class="invoice-detail-header" id="set-title-normal">
+      <button class="btn-back" onclick="showPage('page-summary')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="invoice-detail-title">설정</div>
+    </div>
+    <div class="invoice-detail-header hidden" id="set-title-edit">
+      <button class="btn-back" onclick="toggleSettingsEdit(false)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="invoice-detail-title">설정 수정</div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:12px;">공급자 정보 (내 회사)</div>
+      <label>상호명</label>
+      <input type="text" id="set-company" placeholder="회사명" disabled class="set-field">
+      <label>대표자명</label>
+      <input type="text" id="set-ceo" placeholder="홍길동" disabled class="set-field">
+      <label>사업자번호</label>
+      <input type="text" id="set-biz" placeholder="000-00-00000" maxlength="12" class="biz-fmt set-field" disabled>
+      <label>주소</label>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <input type="text" id="set-addr" placeholder="사업장 주소" style="flex:1;margin:0" disabled class="set-field">
+        <button type="button" class="btn btn-outline" id="btn-search-set-addr" style="width:auto;padding:8px 12px;font-size:13px;white-space:nowrap;margin:0">주소 검색</button>
+      </div>
+      <label>전화번호</label>
+      <input type="tel" id="set-phone" placeholder="02-0000-0000" class="phone-fmt set-field" disabled>
+
+      <label style="margin-top:8px;">도장 이미지</label>
+      <img id="set-stamp-preview" class="stamp-preview hidden" alt="도장 미리보기">
+      <button id="btn-remove-stamp" class="btn btn-danger hidden mb-8" style="font-size:13px;padding:10px;"
+        onclick="removeStamp()">도장 삭제</button>
+      <input type="file" id="set-stamp-input" accept="image/*" class="hidden">
+
+      <div class="detail-actions" style="margin-top:4px">
+        <button class="btn btn-outline hidden" id="btn-stamp-upload" style="flex:1" onclick="document.getElementById('set-stamp-input').click()">도장 업로드</button>
+        <button class="btn btn-outline" id="btn-edit-settings" style="flex:1">수정</button>
+        <button class="btn btn-primary hidden" id="btn-save-settings" style="flex:1">저장</button>
+        <button class="btn btn-outline" id="btn-data-mgmt" style="flex:1" onclick="openBackupMenu()">데이터 관리</button>
+        <button class="btn btn-cancel hidden" id="btn-cancel-settings" style="flex:1" onclick="toggleSettingsEdit(false)">취소</button>
+      </div>
+    </div>
+
+    <!-- 제품 관리 -->
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:12px;">제품 관리</div>
+
+      <div id="product-form" class="hidden"
+        style="background:#f5f5f5;border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="font-weight:600;margin-bottom:8px;" id="pf-title">제품 추가</div>
+        <label>제품명 *</label>
+        <input type="text" id="pf-name" placeholder="예: 생수 2L">
+        <label>기본 단가 (원)</label>
+        <input type="text" inputmode="numeric" id="pf-price" placeholder="1000" class="num-fmt">
+        <div class="detail-actions" style="margin-top:8px">
+          <button class="btn btn-primary" id="pf-save" style="flex:1">저장</button>
+          <button class="btn btn-outline" id="pf-cancel" style="flex:1">취소</button>
+          <button class="btn btn-danger hidden" id="pf-delete" style="flex:1">삭제</button>
+        </div>
+      </div>
+
+      <button class="btn btn-outline mb-8" id="btn-add-product">+ 제품 추가</button>
+      <div id="product-list">
+        <div class="empty">제품을 추가하세요</div>
+      </div>
+    </div>
+    <div style="text-align:center;padding:16px 0 8px;font-size:11px;color:var(--text-muted)">생수 배달 v1.0</div>
+  </div>
+
+  <!-- ═══ 하단 네비게이션 ═══ -->
+  <nav class="bottom-nav">
+    <button data-page="page-summary">
+      <span class="icon">📊</span>요약
+    </button>
+    <button data-page="page-delivery">
+      <span class="icon">🚚</span>배달
+    </button>
+    <button data-page="page-invoice">
+      <span class="icon">📄</span>명세표
+    </button>
+    <button data-page="page-customers">
+      <span class="icon">🏢</span>업체
+    </button>
+    <button data-page="page-settings">
+      <span class="icon">⚙️</span>설정
+    </button>
+  </nav>
+
+  <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>생수 배달 - 인터랙티브 사용 설명서</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'Noto Sans KR',sans-serif;background:#f0f4f8;min-height:100vh}
+
+.hdr{width:100%;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:300}
+.hdr img{width:26px;height:26px;border-radius:6px}
+.hdr b{font-size:14px;color:#1565C0}
+.hdr .step-info{margin-left:auto;font-size:11px;color:#64748b}
+.hdr .restart{margin-left:6px;padding:3px 8px;font-size:10px;border:1px solid #ddd;border-radius:6px;cursor:pointer;background:#fff}
+
+.wrap{display:flex;justify-content:center;align-items:center;gap:20px;padding:10px;max-width:1200px;margin:0 auto;height:calc(100vh - 45px)}
+
+/* 폰 - JS에서 크기 제어 */
+.phone-frame{
+  background:linear-gradient(145deg,#2a2a2a,#1a1a1a);
+  border-radius:28px;padding:5px;
+  box-shadow:0 16px 48px rgba(0,0,0,.2);
+  position:relative;flex-shrink:0;
+}
+.phone-frame::before{content:'';position:absolute;top:22%;right:-2.5px;width:2.5px;height:7%;background:#3a3a3a;border-radius:0 2px 2px 0}
+.phone-frame::after{content:'';position:absolute;top:18%;left:-2.5px;width:2.5px;height:9%;background:#3a3a3a;border-radius:2px 0 0 2px}
+.phone-screen{width:100%;height:100%;border-radius:24px;overflow:hidden;position:relative;background:#fff;font-size:16px}
+.phone-screen::before{content:'';position:absolute;top:5px;left:50%;transform:translateX(-50%);width:7px;height:7px;background:#1a1a1a;border-radius:50%;z-index:10;box-shadow:0 0 0 1.5px #333}
+.phone-screen iframe{width:414px;height:896px;border:none;display:block;transform-origin:top left}
+
+/* 오버레이 */
+.screen-overlay{position:absolute;inset:0;border-radius:24px;z-index:5;pointer-events:none;display:none}
+.screen-overlay.active{display:block;background:rgba(0,0,0,.08);pointer-events:auto}
+
+/* 스포트라이트 - 대상만 밝게 */
+.spotlight{
+  position:absolute;z-index:6;pointer-events:none;display:none;
+  border-radius:.5em;
+  box-shadow:0 0 0 9999px rgba(0,0,0,.4);
+  transition:left .3s,top .3s,width .3s,height .3s;
+}
+.spotlight.active{display:block}
+
+/* 커서 - 제거됨 */
+
+/* 클릭 이펙트 */
+.click-ring{
+  position:absolute;width:2.2em;height:2.2em;pointer-events:none;z-index:8;
+  border:.12em solid #FF6B35;border-radius:50%;opacity:0;
+  animation:clickPulse .5s ease-out;
+}
+@keyframes clickPulse{0%{transform:scale(0);opacity:.7}100%{transform:scale(1.5);opacity:0}}
+
+/* 말풍선 - 초록 계열 */
+.bubble{
+  position:absolute;z-index:10;background:#fff;color:#1e293b;
+  padding:1em 1.2em;border-radius:1em;
+  box-shadow:0 .5em 2em rgba(0,0,0,.18);
+  max-width:21em;min-width:14em;
+  opacity:0;transform:translateY(.5em);
+  transition:opacity .3s,transform .3s;display:none;
+  border-left:.25em solid #2E7D32;
+}
+.bubble.show{opacity:1;transform:translateY(0);display:block}
+.bubble .b-step{display:inline-block;background:#2E7D32;color:#fff;font-size:.75em;font-weight:700;padding:.2em .6em;border-radius:.6em;margin-bottom:.5em}
+.bubble .b-title{font-weight:700;font-size:1.05em;margin-bottom:.35em;color:#1b5e20}
+.bubble .b-desc{color:#475569;font-size:.875em;line-height:1.8}
+.bubble .b-tip{margin-top:.6em;padding:.5em .75em;background:#FFF8E1;border-radius:.5em;font-size:.75em;color:#795548}
+.bubble .b-next{display:block;margin-top:.75em;padding:.6em 1em;background:#2E7D32;color:#fff;border:none;border-radius:.6em;font-size:.875em;font-weight:600;cursor:pointer;text-align:center;width:100%}
+.bubble .b-next:hover{background:#1b5e20}
+
+/* 목차 */
+.toc{position:fixed;right:10px;top:55px;background:#fff;border-radius:12px;padding:10px;box-shadow:0 4px 16px rgba(0,0,0,.1);z-index:300;font-size:11px;max-width:140px}
+.toc-title{font-weight:700;color:#2E7D32;margin-bottom:6px;font-size:12px}
+.toc a{display:block;padding:3px 0;color:#64748b;text-decoration:none;cursor:pointer}
+.toc a:hover{color:#2E7D32}
+.toc a.active{color:#2E7D32;font-weight:600}
+
+/* 반응형 */
+@media(max-width:768px){
+  .wrap{padding:6px}
+  .toc{display:none}
+}
+@media(max-width:480px){
+  .hdr{display:none}
+  .wrap{padding:0;height:100vh;height:100dvh}
+  .phone-frame{border-radius:0!important;padding:0!important;box-shadow:none!important;background:transparent!important}
+  .phone-frame::before,.phone-frame::after{display:none}
+  .phone-screen{border-radius:0}
+  .phone-screen::before{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <img src="icon-512.png" alt="">
+  <b>생수 배달 사용 설명서</b>
+  <span class="step-info" id="stepInfo">시작하려면 클릭하세요</span>
+  <button class="restart" onclick="restart()">처음부터</button>
+</div>
+
+<div class="toc" id="toc"><div class="toc-title">📋 목차</div></div>
+
+<div class="wrap">
+  <div class="phone-frame" id="phoneFrame">
+    <div class="phone-screen" id="screen">
+      <iframe id="app" src="index.html"></iframe>
+      <div class="screen-overlay" id="overlay"></div>
+      <div class="spotlight" id="spotlight"></div>
+      <div class="bubble" id="bubble"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const app = document.getElementById('app');
+const bubble = document.getElementById('bubble');
+const overlay = document.getElementById('overlay');
+const spot = document.getElementById('spotlight');
+const screenEl = document.getElementById('screen');
+const stepInfo = document.getElementById('stepInfo');
+const tocEl = document.getElementById('toc');
+
+let scale = 1;
+let currentStep = -1;
+const phoneFrame = document.getElementById('phoneFrame');
+const PHONE_RATIO = 9 / 19.5; // 가로/세로 비율
+
+function updateScale() {
+  const isMobile = window.innerWidth <= 480;
+  if (isMobile) {
+    // 모바일: 전체화면
+    phoneFrame.style.width = '100vw';
+    phoneFrame.style.height = '100vh';
+    phoneFrame.style.height = '100dvh';
+  } else {
+    // PC: 비율 유지하면서 가용 공간에 맞춤
+    const availH = window.innerHeight - 45 - 20;
+    const availW = window.innerWidth - 40;
+    let frameH = Math.min(availH, 800);
+    let frameW = frameH * PHONE_RATIO;
+    if (frameW > availW) {
+      frameW = availW;
+      frameH = frameW / PHONE_RATIO;
+    }
+    phoneFrame.style.width = frameW + 'px';
+    phoneFrame.style.height = frameH + 'px';
+  }
+  // iframe scale
+  const sw = screenEl.clientWidth;
+  const sh = screenEl.clientHeight;
+  scale = sw / 414;
+  app.style.transform = `scale(${scale})`;
+  app.style.width = '414px';
+  app.style.height = (sh / scale) + 'px';
+  // 오버레이 요소(말풍선, 하이라이트 등)도 비례 조정
+  screenEl.style.fontSize = (16 * scale) + 'px';
+}
+window.addEventListener('resize', updateScale);
+app.onload = () => { updateScale(); buildTOC(); showIntro(); runApp(`document.getElementById('trial-banner')?.classList.add('hidden')`); };
+
+// ── 앱 제어 ──
+function runApp(code) { try { app.contentWindow.eval(code); } catch(e){} }
+function goPage(id) { runApp(`showPage('${id}');window.scrollTo(0,0)`); }
+
+// ── iframe 내부 요소 좌표 ──
+function getElRect(sel) {
+  try {
+    const el = app.contentWindow.document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left * scale, y: r.top * scale, w: r.width * scale, h: r.height * scale };
+  } catch(e) { return null; }
+}
+
+// ── 단계 정의 ──
+const steps = [
+  // CH1: 하단 탭 (1~5)
+  {ch:'하단 탭', title:'📊 요약 탭', desc:'오늘의 방문 예정, 명세표 현황,\n연락 업체(통화+문자)를 한눈에 확인해요', sel:'.bottom-nav button[data-page="page-summary"]', action:()=>goPage('page-summary')},
+  {ch:'하단 탭', title:'🚚 배달 탭', desc:'업체 선택 → 수량 입력 →\n거래명세표 작성하는 핵심 화면이에요', sel:'.bottom-nav button[data-page="page-delivery"]', action:()=>goPage('page-delivery')},
+  {ch:'하단 탭', title:'📄 명세표 탭', desc:'작성된 거래명세표 목록 확인,\n상세보기, 서명, 전송, 합산이 가능해요', sel:'.bottom-nav button[data-page="page-invoice"]', action:()=>goPage('page-invoice')},
+  {ch:'하단 탭', title:'🏢 업체 탭', desc:'거래처를 등록/수정/삭제/검색해요', sel:'.bottom-nav button[data-page="page-customers"]', action:()=>goPage('page-customers')},
+  {ch:'하단 탭', title:'⚙️ 설정 탭', desc:'공급자 정보, 도장, 제품 관리,\n데이터 백업을 해요', sel:'.bottom-nav button[data-page="page-settings"]', action:()=>goPage('page-settings')},
+
+  // CH2: 설정 (6~17)
+  {ch:'설정', title:'✏️ 수정 버튼', desc:'"수정" 버튼을 누르면\n모든 입력란이 활성화돼요!', sel:'#btn-edit-settings', action:()=>goPage('page-settings')},
+  {ch:'설정', title:'📝 상호명', desc:'우리 회사 이름을 입력해요.\n거래명세표 "공급자"란에 표시돼요.', sel:'#set-company', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click()`),300)}},
+  {ch:'설정', title:'📝 대표자명', desc:'대표자 이름이에요.\n도장 미등록 시 이 이름으로\n자동 도장이 생성돼요!', sel:'#set-ceo', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click()`),300)}},
+  {ch:'설정', title:'📝 사업자번호', desc:'숫자만 입력하면 자동으로\n000-00-00000 형식이 돼요!', sel:'#set-biz', tip:'💡 숫자만 입력 → 자동 포맷', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click()`),300)}},
+  {ch:'설정', title:'📝 주소', desc:'"주소 검색" 버튼으로\n다음 우편번호 API 사용 가능', sel:'#set-addr', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click()`),300)}},
+  {ch:'설정', title:'📝 전화번호', desc:'숫자만 입력하면 자동으로\n010-0000-0000 형식이 돼요', sel:'#set-phone', tip:'💡 숫자만 입력 → 자동 포맷', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click()`),300)}},
+  {ch:'설정', title:'🔏 도장 업로드', desc:'수정 모드에서 "도장 업로드" 버튼으로\n도장 이미지를 등록할 수 있어요.', sel:'#btn-stamp-upload', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click();window.scrollTo(0,300)`),300)}},
+  {ch:'설정', title:'💾 저장', desc:'도장 업로드 후 "저장"을 눌러야\n설정이 반영돼요! 취소하면 원본 복구.', sel:'#btn-save-settings', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-edit-settings')?.click();window.scrollTo(0,300)`),300)}},
+  {ch:'설정', title:'🔏 도장 미리보기', desc:'등록한 도장(또는 자동 생성 도장)이\n거래명세표에 이렇게 표시돼요!', sel:'.invoice-stamp', action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id)`)}},
+  {ch:'설정', title:'📦 제품 추가', desc:'"+ 제품 추가" 버튼으로\n제품명과 기본 단가를 등록해요.', sel:'#btn-add-product', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`window.scrollTo(0,500)`),300)}},
+  {ch:'설정', title:'📝 제품명+단가', desc:'제품 이름과 기본 단가 입력 후 저장!\n배달 등록에 이 제품이 나타나요!', sel:'#product-form', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-add-product')?.click();setTimeout(()=>window.scrollTo(0,600),100)`),300)}},
+  {ch:'설정', title:'📋 제품 목록', desc:'등록된 제품을 탭하면\n수정/삭제할 수 있어요', sel:'#product-list', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`window.scrollTo(0,500)`),300)}},
+
+  // CH3: 업체 (18~28)
+  {ch:'업체', title:'🏢 업체 목록', desc:'등록된 거래처 목록.\n업체명, 잔액, 전화번호 표시', sel:'.bottom-nav button[data-page="page-customers"]', action:()=>goPage('page-customers')},
+  {ch:'업체', title:'➕ 업체 등록', desc:'"+ 업체 등록" 버튼으로\n새 거래처를 추가해요', sel:'#btn-add-customer', action:()=>goPage('page-customers')},
+  {ch:'업체', title:'📝 업체명 (필수)', desc:'업체 이름은 반드시 입력!', sel:'#cf-name', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click()`),300)}},
+  {ch:'업체', title:'📝 담당자/전화', desc:'담당자 이름과 전화번호.\n숫자만 입력 → 자동 포맷!', sel:'#cf-phone', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click()`),300)}},
+  {ch:'업체', title:'📝 사업자번호/주소', desc:'사업자번호, 주소 입력.\n"주소 검색"으로 편하게!', sel:'#cf-address', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click()`),300)}},
+  {ch:'업체', title:'💰 이월금액', desc:'기존 밀린 미수금이 있으면 입력.\n미수금 계산에 포함!', sel:'#cf-carry', tip:'⚠️ 미수금 = 이월금액 + 총 매출 - 총 수금', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click()`),300)}},
+  {ch:'업체', title:'📅 방문 주기', desc:'매주/격주/매달 중 선택.\n요약 탭에 방문 예정 자동 표시!', sel:'#cf-visit-type', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click();window.scrollTo(0,350)`),300)}},
+  {ch:'업체', title:'❄️ 냉온수기', desc:'빌려준 냉온수기 대수+대여일 기록', sel:'#cf-cooler-section', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click();window.scrollTo(0,450)`),300)}},
+  {ch:'업체', title:'⭐ 업체별 단가', desc:'제품별로 기본 단가와 다른 가격 설정!\n배달 시 이 가격이 우선 적용 (★ 표시)', sel:'#cf-prices', tip:'💡 업체 단가 > 설정 기본 단가', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click();window.scrollTo(0,650)`),300)}},
+  {ch:'업체', title:'💾 저장', desc:'모든 정보를 입력했으면\n"저장" 버튼을 눌러요!', sel:'#cf-save', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`document.getElementById('btn-add-customer')?.click();window.scrollTo(0,99999)`),300)}},
+  {ch:'업체', title:'🏢 업체 목록', desc:'등록된 업체 목록에서\n업체를 클릭하면 상세 정보를 볼 수 있어요', sel:'#customer-list', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`hideCustomerForm();window.scrollTo(0,0)`),300)}},
+  {ch:'업체', title:'✏️ 업체 수정', desc:'업체 상세 하단의 "수정" 버튼 →\n정보 수정 후 "저장"', sel:'#cf-edit-btn', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`showCustomerForm(customers[0])`),400);setTimeout(()=>runApp(`window.scrollTo(0,99999)`),600)}},
+  {ch:'업체', title:'🗑️ 업체 삭제', desc:'비수정 모드에서 "삭제" 버튼 →\n확인 팝업 후 삭제', sel:'#cf-delete', action:()=>{goPage('page-customers');setTimeout(()=>runApp(`showCustomerForm(customers[0])`),400);setTimeout(()=>runApp(`window.scrollTo(0,99999)`),600)}},
+
+  // CH4: 배달
+  {ch:'배달', title:'🚚 배달 등록', desc:'① 날짜 → ② 업체 → ③ 수량\n→ ④ 거래명세표 작성', sel:'.bottom-nav button[data-page="page-delivery"]', action:()=>goPage('page-delivery')},
+  {ch:'배달', title:'📅 날짜', desc:'기본 오늘. 탭하면 달력 모달!', sel:'#del-date', action:()=>goPage('page-delivery')},
+  {ch:'배달', title:'🔍 업체 선택', desc:'업체명/주소로 검색 후 선택!\n"광명 마트"를 선택했어요.', sel:'#del-customer-input', tip:'💡 업체 미선택 시 수량 변경 불가!', action:()=>{goPage('page-delivery');setTimeout(()=>runApp(`document.getElementById('del-customer').value='c1';onCustomerChange();document.getElementById('del-customer-input').value='광명 마트'`),300)}},
+  {ch:'배달', title:'💰 미수금/수금', desc:'업체 선택 시 미수금 잔액 표시!\n수금액을 입력하면 미수금에서 차감.\n미수금 = 이월 + 매출 - 수금', sel:'#del-balance-card', tip:'수량만→명세표 / 수금액만→수금기록 / 둘 다→한번에', action:()=>{goPage('page-delivery');setTimeout(()=>runApp(`document.getElementById('del-customer').value='c1';onCustomerChange();document.getElementById('del-customer-input').value='광명 마트'`),300);setTimeout(()=>runApp(`document.getElementById('del-payment').value='50000'`),600)}},
+  {ch:'배달', title:'🔢 수량 (+/-)', desc:'+/- 버튼으로 수량 조절.\n소계·합계 금액이 실시간 표시돼요!', sel:'#del-qty-total-section', action:()=>{goPage('page-delivery');setTimeout(()=>runApp(`document.getElementById('del-customer').value='c1';onCustomerChange();document.getElementById('del-customer-input').value='광명 마트';document.getElementById('del-payment').value='50000'`),300);setTimeout(()=>runApp(`changeQty('p1',5);changeQty('p2',3)`),600)}},
+  {ch:'배달', title:'📄 명세표 작성', desc:'"거래명세표 작성" 버튼 탭!\n수량+업체 입력 후 이 버튼을 누르면\n거래명세표가 생성돼요.', sel:'#btn-create-invoice', action:()=>{goPage('page-delivery');setTimeout(()=>runApp(`document.getElementById('del-customer').value='c1';onCustomerChange();document.getElementById('del-customer-input').value='광명 마트'`),300);setTimeout(()=>runApp(`changeQty('p1',3);changeQty('p2',2)`),600)}},
+  {ch:'배달', title:'📋 오늘 명세표', desc:'배달 탭 하단에 오늘 작성한\n명세표가 항상 표시돼요.\n탭하면 상세보기!', sel:'#del-today-invoice-card', action:()=>{goPage('page-delivery');setTimeout(()=>runApp(`window.scrollTo(0,400)`),300)}},
+
+  // CH5: 명세표 (39~47)
+  {ch:'명세표', title:'📄 명세표 목록', desc:'모든 거래명세표를 확인!\n업체별/날짜별 필터 가능', sel:'.bottom-nav button[data-page="page-invoice"]', action:()=>goPage('page-invoice')},
+  {ch:'명세표', title:'🔍 업체 필터', desc:'업체별 필터링.\n업체 선택 시 미수금 표시!', sel:'#inv-filter-customer-input', action:()=>goPage('page-invoice')},
+  {ch:'명세표', title:'📅 날짜 필터', desc:'오늘~전체 기간 프리셋.\n직접 날짜 선택도 가능!', sel:'#inv-filter-period', action:()=>goPage('page-invoice')},
+  {ch:'명세표', title:'📋 목록', desc:'날짜, 업체명, 금액, 수금, 서명 표시.\n하단에 합계(건수, 매출, 수금)', sel:'#invoice-list', action:()=>goPage('page-invoice')},
+  {ch:'명세표', title:'🔎 상세보기', desc:'명세표를 탭하면 상세 화면!\n서명·전송·수정·삭제 가능', sel:'#invoice-detail-content', action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id)`)}},
+  {ch:'명세표', title:'✏️ 수정/🗑️ 삭제', desc:'수정: 배달 탭으로 데이터 복원.\n삭제: 확인 팝업 후 삭제', sel:'#btn-edit-invoice', action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id)`)}},
+  {ch:'명세표', title:'📤 전송/저장', desc:'이미지 저장 후\n문자, 카카오톡 등으로 전송!', sel:'#btn-share', action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id)`)}},
+  {ch:'명세표', title:'✍️ 서명 버튼', desc:'"서명" 버튼을 탭하면\n전체화면 서명 모달이 열려요!', sel:'#btn-sign', action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id);setTimeout(()=>window.scrollTo(0,99999),200)`)}},
+  {ch:'명세표', title:'✍️ 서명 화면', desc:'손가락으로 서명!\n회전 버튼으로 가로 모드 전환.', x:207, y:880, action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id)`);setTimeout(()=>runApp(`openSignatureModal()`),400);setTimeout(()=>{const cv=app.contentWindow.document.getElementById('sig-modal-canvas');if(!cv)return;const ctx=cv.getContext('2d');ctx.strokeStyle='#333';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cv.width*0.15,cv.height*0.6);ctx.bezierCurveTo(cv.width*0.25,cv.height*0.3,cv.width*0.35,cv.height*0.7,cv.width*0.5,cv.height*0.4);ctx.bezierCurveTo(cv.width*0.6,cv.height*0.2,cv.width*0.7,cv.height*0.6,cv.width*0.85,cv.height*0.45);ctx.stroke()},1100)}},
+  {ch:'명세표', title:'✍️ 서명 버튼들', desc:'지우기: 서명 초기화\n취소: 서명 모달 닫기\n저장: 서명을 명세표에 반영!', x:207, y:750, action:()=>{runApp(`showInvoiceDetail(invoices[0]?.id)`);setTimeout(()=>runApp(`openSignatureModal()`),400);setTimeout(()=>{const cv=app.contentWindow.document.getElementById('sig-modal-canvas');if(!cv)return;const ctx=cv.getContext('2d');ctx.strokeStyle='#333';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cv.width*0.15,cv.height*0.6);ctx.bezierCurveTo(cv.width*0.25,cv.height*0.3,cv.width*0.35,cv.height*0.7,cv.width*0.5,cv.height*0.4);ctx.bezierCurveTo(cv.width*0.6,cv.height*0.2,cv.width*0.7,cv.height*0.6,cv.width*0.85,cv.height*0.45);ctx.stroke()},1100)}},
+  {ch:'명세표', title:'📊 일부 선택', desc:'명세표 목록에서 체크박스로\n원하는 명세표만 선택할 수 있어요', sel:'#invoice-list', action:()=>{runApp(`closeSignatureModal()`);goPage('page-invoice');setTimeout(()=>runApp(`selectedInvoiceIds.clear();selectedInvoiceIds.add(invoices[0]?.id);selectedInvoiceIds.add(invoices[3]?.id);renderInvoiceList();syncCombinedBtn();window.scrollTo(0,0)`),500)}},
+  {ch:'명세표', title:'📊 전체 선택', desc:'상단 체크박스로 전체 선택!\n선택 건수가 표시돼요', sel:'#invoice-list', action:()=>{goPage('page-invoice');setTimeout(()=>runApp(`window.scrollTo(0,0);const cb=document.getElementById('inv-check-all');if(cb&&!cb.checked)cb.click()`),400)}},
+  {ch:'명세표', title:'📊 날짜별 합산', desc:'"날짜별" 버튼 → 날짜별로\n합산된 명세표를 생성해요', sel:'#btn-combine-date', action:()=>{goPage('page-invoice');setTimeout(()=>runApp(`const cb=document.getElementById('inv-check-all');if(cb&&!cb.checked)cb.click()`),400);setTimeout(()=>runApp(`document.getElementById('btn-combine-date')?.scrollIntoView({block:'center'})`),800)}},
+  {ch:'명세표', title:'📊 합계 합산', desc:'"합계" 버튼 → 선택한 모든 건을\n하나의 합산 명세표로 생성!', sel:'#btn-combine-total', action:()=>{goPage('page-invoice');setTimeout(()=>runApp(`const cb=document.getElementById('inv-check-all');if(cb&&!cb.checked)cb.click()`),400);setTimeout(()=>runApp(`document.getElementById('btn-combine-total')?.scrollIntoView({block:'center'})`),800)}},
+
+  // CH6: 요약 (48~53)
+  {ch:'요약', title:'📊 요약 화면', desc:'앱 시작 시 첫 화면!\n오늘 모든 업무를 한눈에!', sel:'.bottom-nav button[data-page="page-summary"]', action:()=>{goPage('page-summary');setTimeout(()=>runApp(`const d=['일','월','화','수','목','금','토'],td=d[new Date().getDay()];customers[0].visitType='weekly';customers[0].visitValue=td;customers[1].visitType='weekly';customers[1].visitValue=td;save('customers',customers);const tk=new Date().toISOString().slice(0,10);if(!invoices.some(i=>i.dateKey===tk)){const s={...settings},c=customers[0];invoices.push({id:'inv-today',date:formatDateKR(tk),dateKey:tk,customerId:c.id,supplier:s,customer:{name:c.name,biznum:c.biznum||'',contact:c.contact||'',address:c.address||'',phone:c.phone||''},items:[{name:'생수 2L',qty:10,price:1000}],total:10000,supply:9091,tax:909,payment:0,signature:null});save('invoices',invoices)}refreshDayAlerts()`),300)}},
+  {ch:'요약', title:'📅 날짜 이동', desc:'◀이전 ▶다음으로 날짜 이동.\n날짜 라벨 탭 → 달력 모달!', sel:'#day-nav-card', action:()=>goPage('page-summary')},
+  {ch:'요약', title:'📋 방문 예정', desc:'업체 등록시 입력한 방문 일정 자동표시!\n미완료→배달, 완료(✅)→명세표', sel:'#del-visit-card', action:()=>goPage('page-summary')},
+  {ch:'요약', title:'📄 오늘 명세표', desc:'해당 날짜 명세표 목록.\n업체명, 매출, 수금, 서명 표시', sel:'#sum-invoice-card', action:()=>goPage('page-summary')},
+  {ch:'요약', title:'📞 연락 업체', desc:'오늘 통화+문자 자동 매칭!\n📱통화 💬문자 시각 표시', sel:'#del-calllog-card', action:()=>{goPage('page-summary');setTimeout(()=>runApp(`window.scrollTo(0,250)`),300)}},
+  {ch:'요약', title:'⚡ 즉시입력!', desc:'연락 업체의 "선택 →" 탭하면\n바로 배달 등록 화면으로!\n작성 후 자동 요약 복귀', sel:'#del-calllog-card', tip:'💡 전화 온 업체에 바로 명세표 작성!', action:()=>{goPage('page-summary');setTimeout(()=>runApp(`window.scrollTo(0,300)`),300)}},
+
+  // CH7: 데이터
+  {ch:'데이터', title:'💾 데이터 관리', desc:'설정 탭 하단 "데이터 관리" 버튼을 탭!', sel:'#btn-data-mgmt', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`document.getElementById('btn-data-mgmt')?.scrollIntoView({block:'center'})`),300)}},
+  {ch:'데이터', title:'📋 대량 등록', desc:'"업체 CSV" 또는 "명세표 CSV"\n버튼을 탭하면 등록 모달이 열려요!', sel:'#backup-menu-overlay', action:()=>{goPage('page-settings');setTimeout(()=>runApp(`openBackupMenu()`),300)}},
+  {ch:'데이터', title:'📋 업체 등록 모달', desc:'CSV 업로드: 엑셀 CSV 파일로 등록\n샘플 다운로드: 양식 확인\n홈택스 업로드: 세금계산서에서 자동 추출!', x:207, y:850, action:()=>{runApp(`closeBackupMenu();openCustomerCsvModal()`)}},
+  {ch:'데이터', title:'📋 업체 CSV 양식', desc:'엑셀 열 순서:\nA: 업체명 | B: 담당자\nC: 전화번호 | D: 유형(사업자/개인)\nE: 사업자번호 | F: 주소', x:207, y:850, tip:'💡 "샘플 다운로드" 후 수정하면 편해요', action:()=>{runApp(`closeBackupMenu();openCustomerCsvModal()`)}},
+  {ch:'데이터', title:'🏛️ 홈택스 업로드', desc:'홈택스 매출 전자세금계산서 XLS 파일에서\n거래처 정보를 자동 추출!\n사업자번호 기준 중복 자동 제거', x:207, y:850, tip:'💡 여러 번 업로드해도 중복 없이 신규만 추가!', action:()=>{runApp(`closeBackupMenu();openCustomerCsvModal()`)}},
+  {ch:'데이터', title:'📋 명세표 등록 모달', desc:'CSV 업로드: 과거 거래를 일괄 등록\n샘플 다운로드: 양식 확인', x:207, y:750, action:()=>{runApp(`closeCustomerCsvModal();openInvoiceCsvModal()`)}},
+  {ch:'데이터', title:'📋 명세표 CSV 양식', desc:'엑셀 열 순서:\nA: 날짜(YYYY-MM-DD)\nB: 업체명 | C: 품목명\nD: 수량 | E: 단가', x:207, y:750, tip:'💡 같은 날짜+업체는 하나의 명세표로 합쳐져요', action:()=>{runApp(`closeCustomerCsvModal();openInvoiceCsvModal()`)}},
+  {ch:'데이터', title:'📤 백업/📥 복원', desc:'내보내기: JSON 백업 파일 저장\n불러오기: 백업 파일에서 복원\n자동 백업: 최근 7개 유지', sel:'#backup-menu-overlay', tip:'⚠️ 앱 삭제 시 데이터 사라짐! 주기적 백업!', action:()=>{runApp(`closeInvoiceCsvModal();closeCustomerCsvModal()`);goPage('page-settings');setTimeout(()=>runApp(`openBackupMenu()`),300)}},
+  {ch:'완료', title:'✅ 완료!', desc:'모든 기능을 살펴봤어요!\nGoogle Play에서 다운로드하여\n사용해보세요 🎉', x:207, y:400, action:()=>goPage('page-summary')},
+];
+
+const totalDuration = steps.length;
+
+// ── 목차 ──
+function buildTOC() {
+  const chs = [...new Set(steps.map(s => s.ch))];
+  tocEl.innerHTML = '<div class="toc-title">📋 목차</div>';
+  chs.forEach(ch => {
+    const a = document.createElement('a');
+    a.textContent = ch;
+    a.onclick = () => { const i = steps.findIndex(s => s.ch === ch); if(i>=0) showStep(i); };
+    tocEl.appendChild(a);
+  });
+}
+
+// ── 인트로 ──
+function showIntro() {
+  overlay.classList.add('active');
+  spot.classList.remove('active');
+  bubble.className = 'bubble show';
+  bubble.style.cssText = 'left:50%;top:50%;transform:translate(-50%,-50%);position:absolute;z-index:10;display:block;opacity:1;';
+  bubble.innerHTML = `
+    <div class="b-step">시작</div>
+    <div class="b-title">💧 생수 배달 사용 설명서</div>
+    <div class="b-desc">각 버튼과 메뉴를 하나씩 알려드릴게요!<br>클릭하면 다음 단계로 넘어가요.</div>
+    <button class="b-next" onclick="showStep(0)">시작하기 →</button>
+  `;
+}
+
+// ── 단계 표시 ──
+function showStep(idx) {
+  if (idx >= steps.length) { showIntro(); return; }
+  currentStep = idx;
+  const s = steps[idx];
+
+  // 이전 UI 숨김
+  overlay.classList.remove('active');
+  spot.classList.remove('active');
+  bubble.className = 'bubble';
+  bubble.style.cssText = '';
+
+  // 액션 실행
+  if (s.action) s.action();
+
+  // 지연 후 렌더
+  setTimeout(() => renderStep(s, idx), s.action ? 1200 : 150);
+}
+
+function renderStep(s, idx) {
+  updateScale();
+  const stepLabel = `${idx + 1}/${steps.length}`;
+  stepInfo.textContent = `${stepLabel} — ${s.ch}`;
+
+  // 목차
+  tocEl.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.textContent === s.ch));
+
+  // 오버레이 활성화 (iframe 위를 덮어서 말풍선 보이게)
+  overlay.classList.add('active');
+
+  // 좌표 계산
+  const screenW = screenEl.clientWidth;
+  const screenH = screenEl.clientHeight;
+  let rect = s.sel ? getElRect(s.sel) : null;
+  let cx, cy;
+
+  // rect가 화면 밖이면 무시
+  if (rect && (rect.y + rect.h < 0 || rect.y > screenH)) {
+    rect = null;
+  }
+
+  if (rect) {
+    cx = rect.x + rect.w / 2;
+    cy = rect.y + rect.h / 2;
+  } else {
+    cx = (s.x || 207) * scale;
+    cy = Math.min((s.y || 300) * scale, screenH - 50);
+  }
+
+  // 스포트라이트 (대상만 밝게, 나머지 어둡게)
+  const hlPad = 6 * scale;
+  if (rect) {
+    spot.classList.add('active');
+    spot.style.left = (rect.x - hlPad) + 'px';
+    spot.style.top = (rect.y - hlPad) + 'px';
+    spot.style.width = (rect.w + hlPad * 2) + 'px';
+    spot.style.height = (rect.h + hlPad * 2) + 'px';
+  } else {
+    spot.classList.remove('active');
+  }
+
+  // 클릭 이펙트 (화면 안에 있을 때만)
+  if (cy > 0 && cy < screenH) {
+    const ring = document.createElement('div');
+    ring.className = 'click-ring';
+    const ringR = 17.6 * scale;
+    ring.style.left = (cx - ringR) + 'px';
+    ring.style.top = (cy - ringR) + 'px';
+    screenEl.appendChild(ring);
+    setTimeout(() => ring.remove(), 600);
+  }
+
+  // 말풍선 위치 (scale 비례)
+  const gap = 8 * scale;
+  const bW = Math.min(21 * 16 * scale, screenW - gap * 2);
+  const bEstH = 13 * 16 * scale;
+  let bTop, bLeft;
+
+  if (rect) {
+    const hlTop = rect.y - gap / 2;
+    const hlBottom = rect.y + rect.h + gap / 2;
+    if (hlBottom + bEstH + gap < screenH) {
+      bTop = hlBottom + gap;
+    } else if (hlTop - bEstH - gap > 0) {
+      bTop = hlTop - bEstH - gap;
+    } else {
+      bTop = Math.max(gap, (screenH - bEstH) / 2);
+    }
+  } else {
+    // sel 없으면 cy 기준으로 배치
+    if (cy + bEstH + gap < screenH) bTop = cy + gap;
+    else if (cy - bEstH - gap > 0) bTop = cy - bEstH - gap;
+    else bTop = Math.max(gap, (screenH - bEstH) / 2);
+  }
+
+  // 화면 안에 강제 클램핑
+  bTop = Math.max(gap, Math.min(bTop, screenH - bEstH - gap));
+  bLeft = Math.max(gap, (screenW - bW) / 2);
+
+  bubble.style.cssText = `position:absolute;z-index:10;left:${bLeft}px;top:${bTop}px;max-width:${bW}px;display:block;opacity:1;transform:none;border-left:.25em solid #2E7D32;`;
+  bubble.className = 'bubble show';
+
+  let html = `<div class="b-step">${stepLabel}</div>`;
+  html += `<div class="b-title">${s.title}</div>`;
+  html += `<div class="b-desc">${s.desc.replace(/\n/g, '<br>')}</div>`;
+  if (s.tip) html += `<div class="b-tip">${s.tip}</div>`;
+  const isLast = idx >= steps.length - 1;
+  html += `<div style="display:flex;gap:.5em;margin-top:.75em">`;
+  if (idx > 0) html += `<button class="b-next" style="flex:1;margin-top:0;background:#78909c" onclick="showStep(${idx - 1})">← 이전</button>`;
+  html += `<button class="b-next" style="flex:1;margin-top:0" onclick="showStep(${idx + 1})">${isLast ? '🎉 처음으로' : '다음 →'}</button>`;
+  html += `</div>`;
+  bubble.innerHTML = html;
+}
+
+function restart() { showIntro(); }
+
+// 키보드 좌/우 화살표
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { if (currentStep >= 0) showStep(currentStep + 1); else showStep(0); }
+  else if (e.key === 'ArrowLeft') { if (currentStep > 0) showStep(currentStep - 1); }
+});
+</script>
+</body>
+</html>
